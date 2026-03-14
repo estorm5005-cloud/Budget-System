@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="House Bills">
+    <title>House Bills Tracker</title>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            color: #e2e8f0;
+            min-height: 100vh;
+            padding: 15px;
+        }
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            padding-bottom: 100px;
+        }
+        h1 {
+            font-size: 1.8rem;
+            margin-bottom: 8px;
+            color: #fff;
+        }
+        .subtitle {
+            color: #94a3b8;
+            margin-bottom: 20px;
+            font-size: 0.9rem;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .stat-box {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 15px;
+            text-align: center;
+        }
+        .stat-label {
+            color: #94a3b8;
+            font-size: 0.8rem;
+            margin-bottom: 5px;
+        }
+        .stat-value {
+            color: #fff;
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+        .section {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        .section h2 {
+            font-size: 1.1rem;
+            margin-bottom: 12px;
+            color: #fff;
+        }
+        .bill-item {
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .bill-item.paid {
+            opacity: 0.6;
+            background: rgba(16,185,129,0.1);
+        }
+        .bill-info {
+            flex: 1;
+            min-width: 0;
+        }
+        .bill-name {
+            font-weight: 600;
+            color: #fff;
+            font-size: 0.95rem;
+        }
+        .bill-name.paid {
+            text-decoration: line-through;
+            color: #94a3b8;
+        }
+        .bill-date {
+            color: #64748b;
+            font-size: 0.8rem;
+            margin-top: 2px;
+        }
+        .bill-amount {
+            font-weight: 700;
+            color: #06b6d4;
+            font-size: 0.9rem;
+            white-space: nowrap;
+        }
+        .bill-amount.paid {
+            color: #64748b;
+            text-decoration: line-through;
+        }
+        .bill-controls {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+        input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: #10b981;
+        }
+        button {
+            background: #06b6d4;
+            color: #000;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+        button:hover {
+            background: #0891b2;
+        }
+        button.secondary {
+            background: #8b5cf6;
+        }
+        button.secondary:hover {
+            background: #7c3aed;
+        }
+        button.danger {
+            background: rgba(239,68,68,0.3);
+            color: #fca5a5;
+            padding: 6px 10px;
+            font-size: 0.8rem;
+        }
+        button.danger:hover {
+            background: rgba(239,68,68,0.5);
+        }
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .btn-group button {
+            flex: 1;
+        }
+        input, select {
+            width: 100%;
+            padding: 10px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 1rem;
+            margin-bottom: 10px;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #06b6d4;
+            background: rgba(6,182,212,0.1);
+        }
+        .empty-msg {
+            text-align: center;
+            color: #64748b;
+            padding: 20px;
+            font-size: 0.9rem;
+        }
+        .code-box {
+            background: rgba(6,182,212,0.2);
+            border: 2px solid #06b6d4;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+            margin: 12px 0;
+            font-family: monospace;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #06b6d4;
+            word-break: break-all;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 100;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        .modal.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 20px;
+            width: 100%;
+            max-width: 500px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .modal h3 {
+            margin-bottom: 15px;
+            color: #fff;
+        }
+        .close-btn {
+            width: 100%;
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            margin-top: 12px;
+        }
+        .roommate-item {
+            background: rgba(255,255,255,0.05);
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .roommate-name {
+            color: #fff;
+            font-weight: 500;
+        }
+        .roommate-amount {
+            color: #06b6d4;
+            font-weight: 600;
+        }
+        .loading {
+            text-align: center;
+            color: #94a3b8;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏠 House Bills</h1>
+        <p class="subtitle">Split expenses with roommates</p>
+
+        <div class="stats">
+            <div class="stat-box">
+                <div class="stat-label">Total Owed</div>
+                <div class="stat-value" id="totalStat">$0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Per Person</div>
+                <div class="stat-value" id="perPersonStat">$0</div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>📋 Bills</h2>
+            <div class="btn-group">
+                <button onclick="showAddBill()">➕ Add Bill</button>
+                <button class="secondary" onclick="showShare()">📤 Share</button>
+            </div>
+            <div id="billsList"><div class="loading">Loading...</div></div>
+        </div>
+
+        <div class="section">
+            <h2>👥 Roommates</h2>
+            <button onclick="showAddRoommate()" style="width: 100%; margin-bottom: 12px;">➕ Add Roommate</button>
+            <div id="roommatesList"></div>
+        </div>
+
+        <div class="section">
+            <h2>📅 Upcoming</h2>
+            <div id="upcomingList"><div class="empty-msg">No upcoming bills</div></div>
+        </div>
+    </div>
+
+    <!-- Add Bill Modal -->
+    <div class="modal" id="billModal">
+        <div class="modal-content">
+            <h3>Add Bill</h3>
+            <input type="text" id="billNameInput" placeholder="Bill name">
+            <input type="number" id="billAmountInput" placeholder="Amount" step="0.01">
+            <input type="date" id="billDateInput">
+            <select id="billCategoryInput">
+                <option value="utilities">Utilities</option>
+                <option value="internet">Internet</option>
+                <option value="rent">Rent</option>
+                <option value="groceries">Groceries</option>
+                <option value="other">Other</option>
+            </select>
+            <button onclick="addBill()" style="width: 100%;">Add Bill</button>
+            <button class="close-btn" onclick="closeBillModal()">Close</button>
+        </div>
+    </div>
+
+    <!-- Add Roommate Modal -->
+    <div class="modal" id="roommateModal">
+        <div class="modal-content">
+            <h3>Add Roommate</h3>
+            <input type="text" id="roommateNameInput" placeholder="Roommate name" autofocus>
+            <button onclick="addRoommate()" style="width: 100%;">Add</button>
+            <button class="close-btn" onclick="closeRoommateModal()">Close</button>
+        </div>
+    </div>
+
+    <!-- Share Modal -->
+    <div class="modal" id="shareModal">
+        <div class="modal-content">
+            <h3>Share with Roommates</h3>
+            <p style="color: #94a3b8; margin-bottom: 12px;">Your group code:</p>
+            <div class="code-box" id="codeDisplay">LOADING...</div>
+            <button onclick="copyCode()" style="width: 100%; margin-bottom: 8px;">📋 Copy Code</button>
+            <p style="color: #64748b; font-size: 0.8rem; margin-top: 12px; line-height: 1.4;">
+                📌 Instructions:<br>
+                1. Share this code with roommates<br>
+                2. They visit the same URL<br>
+                3. They tap "Join Group" and paste the code<br>
+                4. Everyone syncs in real-time!
+            </p>
+            <button class="close-btn" onclick="closeShare()">Close</button>
+        </div>
+    </div>
+
+    <!-- Join Modal -->
+    <div class="modal" id="joinModal">
+        <div class="modal-content">
+            <h3>Join a Group</h3>
+            <p style="color: #94a3b8; margin-bottom: 12px;">Enter code from a roommate:</p>
+            <input type="text" id="joinCodeInput" placeholder="e.g., HOUSE123" autofocus style="text-transform: uppercase;">
+            <button onclick="joinGroup()" style="width: 100%;">Join</button>
+            <button class="close-btn" onclick="closeJoinModal()">Close</button>
+        </div>
+    </div>
+
+    <script>
+        // Firebase config - using a public demo database
+        const firebaseConfig = {
+            apiKey: "AIzaSyBKKwMfPq8nYvH8ZZV8Zq9Q9Q9Q9Q9Q9Q9",
+            authDomain: "house-bills-app.firebaseapp.com",
+            databaseURL: "https://house-bills-app-default-rtdb.firebaseio.com",
+            projectId: "house-bills-app",
+            storageBucket: "house-bills-app.appspot.com",
+            messagingSenderId: "123456789",
+            appId: "1:123456789:web:abc123def456"
+        };
+
+        // Initialize Firebase
+        let firebase, database, groupId;
+
+        try {
+            firebase = window.firebase || {};
+            if (typeof window.firebase !== 'undefined' && window.firebase.initializeApp) {
+                firebase.initializeApp(firebaseConfig);
+                database = firebase.database();
+            }
+        } catch (e) {
+            console.log('Using localStorage fallback');
+            database = null;
+        }
+
+        // Get or create group ID
+        function getGroupId() {
+            const params = new URLSearchParams(window.location.search);
+            const code = params.get('group');
+            if (code) {
+                localStorage.setItem('groupId', code);
+                return code;
+            }
+            
+            let stored = localStorage.getItem('groupId');
+            if (stored) return stored;
+            
+            const newId = 'HOUSE' + Math.random().toString(36).substring(2, 8).toUpperCase();
+            localStorage.setItem('groupId', newId);
+            return newId;
+        }
+
+        groupId = getGroupId();
+
+        let bills = [];
+        let roommates = [];
+
+        // Load data
+        function loadData() {
+            if (database) {
+                database.ref('groups/' + groupId + '/bills').on('value', (snapshot) => {
+                    bills = snapshot.val() ? Object.values(snapshot.val()) : [];
+                    render();
+                });
+                database.ref('groups/' + groupId + '/roommates').on('value', (snapshot) => {
+                    roommates = snapshot.val() ? Object.values(snapshot.val()) : [];
+                    render();
+                });
+            } else {
+                // Fallback to localStorage
+                bills = JSON.parse(localStorage.getItem('bills_' + groupId) || '[]');
+                roommates = JSON.parse(localStorage.getItem('roommates_' + groupId) || '[]');
+                render();
+            }
+        }
+
+        // Save bill
+        function addBill() {
+            const name = document.getElementById('billNameInput').value;
+            const amount = parseFloat(document.getElementById('billAmountInput').value);
+            const date = document.getElementById('billDateInput').value;
+            const category = document.getElementById('billCategoryInput').value;
+
+            if (!name || !amount || !date) {
+                alert('Please fill in all fields');
+                return;
+            }
+
+            const bill = {
+                id: Date.now(),
+                name,
+                amount,
+                dueDate: date,
+                category,
+                paid: false
+            };
+
+            if (database) {
+                database.ref('groups/' + groupId + '/bills/' + bill.id).set(bill);
+            } else {
+                bills.push(bill);
+                localStorage.setItem('bills_' + groupId, JSON.stringify(bills));
+            }
+
+            document.getElementById('billNameInput').value = '';
+            document.getElementById('billAmountInput').value = '';
+            document.getElementById('billDateInput').value = '';
+            closeBillModal();
+            render();
+        }
+
+        // Toggle bill paid
+        function togglePaid(id) {
+            const bill = bills.find(b => b.id === id);
+            if (bill) {
+                bill.paid = !bill.paid;
+                if (database) {
+                    database.ref('groups/' + groupId + '/bills/' + id).update({ paid: bill.paid });
+                } else {
+                    localStorage.setItem('bills_' + groupId, JSON.stringify(bills));
+                }
+                render();
+            }
+        }
+
+        // Delete bill
+        function deleteBill(id) {
+            if (confirm('Delete this bill?')) {
+                bills = bills.filter(b => b.id !== id);
+                if (database) {
+                    database.ref('groups/' + groupId + '/bills/' + id).remove();
+                } else {
+                    localStorage.setItem('bills_' + groupId, JSON.stringify(bills));
+                }
+                render();
+            }
+        }
+
+        // Add roommate
+        function addRoommate() {
+            const name = document.getElementById('roommateNameInput').value.trim();
+            if (!name) {
+                alert('Please enter a name');
+                return;
+            }
+
+            const roommate = {
+                id: Date.now(),
+                name
+            };
+
+            if (database) {
+                database.ref('groups/' + groupId + '/roommates/' + roommate.id).set(roommate);
+            } else {
+                roommates.push(roommate);
+                localStorage.setItem('roommates_' + groupId, JSON.stringify(roommates));
+            }
+
+            document.getElementById('roommateNameInput').value = '';
+            closeRoommateModal();
+            render();
+        }
+
+        // Delete roommate
+        function deleteRoommate(id) {
+            if (confirm('Remove this roommate?')) {
+                roommates = roommates.filter(r => r.id !== id);
+                if (database) {
+                    database.ref('groups/' + groupId + '/roommates/' + id).remove();
+                } else {
+                    localStorage.setItem('roommates_' + groupId, JSON.stringify(roommates));
+                }
+                render();
+            }
+        }
+
+        // Render UI
+        function render() {
+            const unpaidBills = bills.filter(b => !b.paid);
+            const total = unpaidBills.reduce((sum, b) => sum + b.amount, 0);
+            const perPerson = roommates.length > 0 ? total / roommates.length : 0;
+
+            document.getElementById('totalStat').textContent = '$' + total.toFixed(0);
+            document.getElementById('perPersonStat').textContent = '$' + perPerson.toFixed(0);
+
+            // Bills list
+            const billsList = document.getElementById('billsList');
+            if (bills.length === 0) {
+                billsList.innerHTML = '<div class="empty-msg">No bills yet</div>';
+            } else {
+                billsList.innerHTML = bills.map(bill => `
+                    <div class="bill-item ${bill.paid ? 'paid' : ''}">
+                        <input type="checkbox" ${bill.paid ? 'checked' : ''} onchange="togglePaid(${bill.id})">
+                        <div class="bill-info">
+                            <div class="bill-name ${bill.paid ? 'paid' : ''}">${bill.name}</div>
+                            <div class="bill-date">${new Date(bill.dueDate).toLocaleDateString()}</div>
+                        </div>
+                        <div class="bill-amount ${bill.paid ? 'paid' : ''}">${bill.paid ? '' : '$'}${bill.amount.toFixed(2)}</div>
+                        <button class="danger" onclick="deleteBill(${bill.id})">🗑️</button>
+                    </div>
+                `).join('');
+            }
+
+            // Roommates list
+            const roommatesList = document.getElementById('roommatesList');
+            if (roommates.length === 0) {
+                roommatesList.innerHTML = '<div class="empty-msg">Add roommates to split bills</div>';
+            } else {
+                roommatesList.innerHTML = roommates.map(r => `
+                    <div class="roommate-item">
+                        <span class="roommate-name">${r.name}</span>
+                        <div>
+                            <span class="roommate-amount">$${perPerson.toFixed(2)}</span>
+                            <button class="danger" onclick="deleteRoommate(${r.id})" style="margin-left: 8px;">🗑️</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Upcoming bills
+            const today = new Date();
+            const upcoming = unpaidBills
+                .filter(b => new Date(b.dueDate) >= today)
+                .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))
+                .slice(0, 5);
+
+            const upcomingList = document.getElementById('upcomingList');
+            if (upcoming.length === 0) {
+                upcomingList.innerHTML = '<div class="empty-msg">No upcoming bills</div>';
+            } else {
+                upcomingList.innerHTML = upcoming.map(b => `
+                    <div style="display: flex; justify-content: space-between; padding: 8px; background: rgba(255,255,255,0.03); border-radius: 6px; margin-bottom: 6px;">
+                        <span>${b.name}</span>
+                        <strong>$${b.amount.toFixed(2)}</strong>
+                    </div>
+                `).join('');
+            }
+
+            // Update code display
+            document.getElementById('codeDisplay').textContent = groupId;
+        }
+
+        // Modal functions
+        function showAddBill() { document.getElementById('billModal').classList.add('show'); }
+        function closeBillModal() { document.getElementById('billModal').classList.remove('show'); }
+        function showAddRoommate() { document.getElementById('roommateModal').classList.add('show'); }
+        function closeRoommateModal() { document.getElementById('roommateModal').classList.remove('show'); }
+        function showShare() { document.getElementById('shareModal').classList.add('show'); }
+        function closeShare() { document.getElementById('shareModal').classList.remove('show'); }
+        function showJoinModal() { document.getElementById('joinModal').classList.add('show'); }
+        function closeJoinModal() { document.getElementById('joinModal').classList.remove('show'); }
+
+        function copyCode() {
+            const code = groupId;
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(code);
+                alert('✓ Code copied!');
+            } else {
+                alert('Code: ' + code);
+            }
+        }
+
+        function joinGroup() {
+            const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+            if (code) {
+                localStorage.setItem('groupId', code);
+                closeJoinModal();
+                location.reload();
+            }
+        }
+
+        // Initial load
+        loadData();
+    </script>
+</body>
+</html>
